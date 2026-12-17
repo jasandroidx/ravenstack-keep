@@ -47,6 +47,22 @@ import { firefliesOut, gameHour, isNight, phaseOf, torchesLit, washRGB } from ".
 import { hallAudio } from "./audio";
 import { portalAt, type PortalTrigger } from "./portal";
 import { calculateVelocity, determineFacing, type Facing } from "./locomotion";
+import {
+  cycleFrameList,
+  emptyManifest,
+  frameSizeFor,
+  historicalCardinalCycles,
+  historicalNpcCycles,
+  historicalOracleCycles,
+  MANIFEST_CACHE_KEY,
+  MANIFEST_URL,
+  npcAnimKey,
+  parseManifest,
+  spriteById,
+  spriteBySrc,
+  type SpriteCycle,
+  type SpriteManifest,
+} from "./sprite-manifest";
 
 type NpcWalker = {
   npc: HallNpc;
@@ -113,10 +129,6 @@ export type HallEvents = {
   /** A scene finished create() — React must point its ref at the live scene. */
   onSceneReady?: (scene: HallScene) => void;
 };
-
-/** Slicing dimensions in PNG source (128x160 -> 4x4 grid of 32x40) */
-const FRAME_W = 32;
-const FRAME_H = 40;
 
 /** World display scale matched to 48px tile grid and environment */
 const OP_W = 54;
@@ -189,6 +201,12 @@ export class HallScene extends Phaser.Scene {
   private debugFrame = 0;
   private wasMoving = false;
   private oracleThinking = false;
+  /** Frame sizes and cycles from /hall/sprites/manifest.json. */
+  private spriteManifest: SpriteManifest = emptyManifest();
+  private placedSprites: Phaser.GameObjects.Sprite[] = [];
+  private manifestQueued = false;
+  private onManifestFile?: () => void;
+  private onManifestError?: (file: Phaser.Loader.File) => void;
 
   /** The tableau overlays: dim background, title, prompt, evidence body. */
   private tableauOpen = false;
@@ -283,25 +301,51 @@ export class HallScene extends Phaser.Scene {
   }
 
   preload() {
+    // The manifest arrives first. Sheets are queued from its frame sizes in the
+    // filecomplete handler, which Phaser runs before it decides the queue is empty.
+    // scene.start() runs preload again on portal return, so the previous
+    // listeners have to come off or the sheets are queued twice.
+    const completeEvent = `filecomplete-json-${MANIFEST_CACHE_KEY}`;
+    if (this.onManifestFile) this.load.off(completeEvent, this.onManifestFile);
+    if (this.onManifestError) this.load.off("loaderror", this.onManifestError);
+    this.manifestQueued = false;
+    const queue = (manifest: SpriteManifest) => {
+      if (this.manifestQueued) return;
+      this.manifestQueued = true;
+      this.queueSheets(manifest);
+    };
+    this.onManifestFile = () => {
+      queue(parseManifest(this.cache.json.get(MANIFEST_CACHE_KEY)));
+    };
+    this.onManifestError = (file: Phaser.Loader.File) => {
+      if (file.key === MANIFEST_CACHE_KEY) queue(emptyManifest());
+    };
+    this.load.on(completeEvent, this.onManifestFile);
+    this.load.on("loaderror", this.onManifestError);
+    this.load.json(MANIFEST_CACHE_KEY, MANIFEST_URL);
+  }
+
+  /** Queue map, actors, skins, and placed forge sprites using manifest cell sizes. */
+  private queueSheets(manifest: SpriteManifest) {
+    this.spriteManifest = manifest;
     this.load.image("keep-map", MAP_SRC);
     this.load.image("oracle-eye", "/hall/sprites/oracle-eye.png");
-
-    // Load all Ravenlord Armor Skins
     for (const skin of RAVENLORD_SKINS) {
-      this.load.spritesheet(`skin-${skin.id}`, skin.src, {
-        frameWidth: FRAME_W,
-        frameHeight: FRAME_H,
-      });
+      const cell = frameSizeFor(manifest, skin.src);
+      this.load.spritesheet(`skin-${skin.id}`, skin.src, cell);
     }
-
-    // Load static agent sprites
     for (const npc of HALL_NPCS) {
-      if (npc.actor) {
-        this.load.spritesheet(`actor-${npc.id}`, npc.actor, {
-          frameWidth: FRAME_W,
-          frameHeight: FRAME_H,
-        });
-      }
+      if (!npc.actor) continue;
+      const cell = frameSizeFor(manifest, npc.actor);
+      this.load.spritesheet(`actor-${npc.id}`, npc.actor, cell);
+    }
+    for (const place of manifest.placements) {
+      const sprite = spriteById(manifest, place.spriteId);
+      if (!sprite) continue;
+      this.load.spritesheet(`forge-${sprite.id}`, sprite.src, {
+        frameWidth: sprite.frameWidth,
+        frameHeight: sprite.frameHeight,
+      });
     }
   }
 
@@ -333,6 +377,7 @@ export class HallScene extends Phaser.Scene {
     // destroyed line, freezing the returned Hall at a black canvas).
     this.oracleChains = [];
     this.npcWalkers.clear();
+    this.placedSprites = [];
     // Reused instance: drop stick/click input left over from the last visit.
     this.stickX = 0;
     this.stickY = 0;
@@ -376,25 +421,14 @@ export class HallScene extends Phaser.Scene {
       .setDepth(25)
       .setBlendMode(Phaser.BlendModes.ADD);
 
-    // Register directional animations for ALL Ravenlord Skins. All four
-    // directions are drawn in the sheet (down 0-3, left 4-7, right 8-11,
-    // up 12-15) -- right is NOT a mirror of left, see applyFacingAnim.
+    // Skin cycles come from the manifest (walk-down, idle-down, …). The
+    // historical 4×4 ranges are only used when a skin is missing from it.
+    // Right is its own row, never a mirror of left — see applyFacingAnim.
     for (const skin of RAVENLORD_SKINS) {
       const texKey = `skin-${skin.id}`;
-      // AnimationManager is global per Game, not per Scene: on portal
-      // return this create() runs again, so guard every create or Phaser
-      // logs "AnimationManager key already exists" for every key.
-      const mk = (key: string, frames: unknown, frameRate: number, repeat: number) => {
-        if (!this.anims.exists(key)) this.anims.create({ key, frames: frames as never, frameRate, repeat });
-      };
-      mk(`${skin.id}-walk-down`, this.anims.generateFrameNumbers(texKey, { start: 0, end: 3 }), 8, -1);
-      mk(`${skin.id}-walk-left`, this.anims.generateFrameNumbers(texKey, { start: 4, end: 7 }), 8, -1);
-      mk(`${skin.id}-walk-right`, this.anims.generateFrameNumbers(texKey, { start: 8, end: 11 }), 8, -1);
-      mk(`${skin.id}-walk-up`, this.anims.generateFrameNumbers(texKey, { start: 12, end: 15 }), 8, -1);
-      mk(`${skin.id}-idle-down`, [{ key: texKey, frame: 0 }], 1, 0);
-      mk(`${skin.id}-idle-left`, [{ key: texKey, frame: 4 }], 1, 0);
-      mk(`${skin.id}-idle-right`, [{ key: texKey, frame: 8 }], 1, 0);
-      mk(`${skin.id}-idle-up`, [{ key: texKey, frame: 12 }], 1, 0);
+      const entry = spriteBySrc(this.spriteManifest, skin.src);
+      const cycles = entry && entry.cycles.length > 0 ? entry.cycles : historicalCardinalCycles(8);
+      for (const cycle of cycles) this.registerCycleAnim(`${skin.id}-${cycle.name}`, texKey, cycle);
     }
 
     // NPC sprites. Every actor NPC except the Oracle eye walks: waypoint
@@ -411,41 +445,15 @@ export class HallScene extends Phaser.Scene {
           .ellipse(npc.x, npc.y + OP_H / 2 - 2, 28, 10, 0x000000, 0.45)
           .setDepth(4);
 
-        if (!this.anims.exists(`npc-idle-${npc.id}`)) {
-          this.anims.create({
-            key: `npc-idle-${npc.id}`,
-            frames: this.anims.generateFrameNumbers(`actor-${npc.id}`, { start: 0, end: 3 }),
-            frameRate: 3,
-            repeat: -1,
-          });
-        }
-        // Direction anims for walkers only (actor sheets are 128x160, 4x4
-        // at 32x40 like the player: down 0-3, left 4-7, right 8-11, up 12-15).
-        // The Oracle eye sheet is 96x96, a different layout — excluded.
-        if (npc.id !== "oracle") {
-          const dirs: { dir: Facing; start: number; end: number; idle: number }[] = [
-            { dir: "down", start: 0, end: 3, idle: 0 },
-            { dir: "left", start: 4, end: 7, idle: 4 },
-            { dir: "right", start: 8, end: 11, idle: 8 },
-            { dir: "up", start: 12, end: 15, idle: 12 },
-          ];
-          for (const d of dirs) {
-            if (!this.anims.exists(`npc-walk-${npc.id}-${d.dir}`)) {
-              this.anims.create({
-                key: `npc-walk-${npc.id}-${d.dir}`,
-                frames: this.anims.generateFrameNumbers(`actor-${npc.id}`, { start: d.start, end: d.end }),
-                frameRate: 6,
-                repeat: -1,
-              });
-            }
-            if (!this.anims.exists(`npc-idle-${npc.id}-${d.dir}`)) {
-              this.anims.create({
-                key: `npc-idle-${npc.id}-${d.dir}`,
-                frames: [{ key: `actor-${npc.id}`, frame: d.idle }],
-                frameRate: 1,
-              });
-            }
-          }
+        const entry = spriteBySrc(this.spriteManifest, npc.actor);
+        const cycles = entry && entry.cycles.length > 0
+          ? entry.cycles
+          : npc.id === "oracle"
+            ? historicalOracleCycles()
+            : historicalNpcCycles();
+        for (const cycle of cycles) {
+          const key = npcAnimKey(npc.id, cycle.name);
+          if (key) this.registerCycleAnim(key, `actor-${npc.id}`, cycle);
         }
         spr.play(`npc-idle-${npc.id}`);
       }
@@ -646,6 +654,8 @@ export class HallScene extends Phaser.Scene {
       // LocalStorage blocked
     }
 
+    this.spawnPlacedSprites();
+
     // React holds a ref to this scene the moment the bridge exists, but the
     // scene's create() runs on Phaser's async boot. Signals that the objects
     // below are all live before external code touches them.
@@ -754,12 +764,51 @@ export class HallScene extends Phaser.Scene {
     }
   }
 
+  /** One manifest cycle, keyed so portal returns do not recreate it. */
+  private registerCycleAnim(key: string, textureKey: string, cycle: SpriteCycle) {
+    if (this.anims.exists(key)) return;
+    const indices = cycleFrameList(cycle);
+    const frames = indices.length === 1
+      ? [{ key: textureKey, frame: indices[0] ?? 0 }]
+      : this.anims.generateFrameNumbers(textureKey, { frames: indices });
+    this.anims.create({
+      key,
+      frames,
+      frameRate: cycle.frameRate,
+      repeat: cycle.repeat ?? (indices.length > 1 ? -1 : 0),
+    });
+  }
+
+  /** Decorative sprites saved by Keep Forge. They do not walk or collide. */
+  private spawnPlacedSprites() {
+    for (const place of this.spriteManifest.placements) {
+      const sprite = spriteById(this.spriteManifest, place.spriteId);
+      if (!sprite) continue;
+      const textureKey = `forge-${sprite.id}`;
+      if (!this.textures.exists(textureKey)) continue;
+      const spr = this.add
+        .sprite(place.x, place.y, textureKey, 0)
+        .setOrigin(sprite.anchor?.x ?? 0.5, sprite.anchor?.y ?? 1)
+        .setScale(sprite.scale ?? 1)
+        .setDepth(place.layer);
+      const cycle = sprite.cycles.find((entry) => entry.name === place.animation) ?? sprite.cycles[0];
+      if (cycle) {
+        const animKey = `forge-${sprite.id}-${cycle.name}`;
+        this.registerCycleAnim(animKey, textureKey, cycle);
+        spr.play(animKey);
+      }
+      this.placedSprites.push(spr);
+    }
+  }
+
   public squash(sx: number, sy: number) {
     if (!this.player) return;
+    const skin = RAVENLORD_SKINS.find((entry) => entry.id === this.activeSkinId);
+    const cell = frameSizeFor(this.spriteManifest, skin?.src ?? "");
     this.tweens.add({
       targets: this.player,
-      scaleX: (OP_W / FRAME_W) * sx,
-      scaleY: (OP_H / FRAME_H) * sy,
+      scaleX: (OP_W / cell.frameWidth) * sx,
+      scaleY: (OP_H / cell.frameHeight) * sy,
       duration: 120,
       yoyo: true,
       ease: "Quad.easeOut",
