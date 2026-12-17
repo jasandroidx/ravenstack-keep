@@ -1,15 +1,32 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
-import { askOracle, conveneTable, diagnoseMechanicWorkbench, forgeSpec, generatePortraitImage, generatePortraitLore, inspectConcern, talkHall } from "./ai";
+import {
+  askOracle,
+  conveneTable,
+  diagnoseMechanicWorkbench,
+  forgeSpec,
+  generatePortraitImage,
+  generatePortraitLore,
+  inspectConcern,
+  mechanicModelName,
+  talkHall,
+  talkModelName,
+} from "./ai";
 import { ARCHITECTURE, KNOWLEDGE, ROOMS, SKILL_SURFACE, SPECS, getRoom, getSpecForRoom, roomCounts } from "./catalog";
 import { fetchKeepPulse } from "./pulse";
-import { executeFastMCPTool, type FastMCPToolCall } from "./fastmcp";
+import { executeFastMCPTool, type FastMCPToolCall, type FastMCPToolResult } from "./fastmcp";
+import { buildGateCall, refuseNonReadOnly } from "./gate-policy";
+import { readLatestRavenDrop } from "./drops";
 import { noGates, parseGates } from "./gates";
 import { failing, parseStackHealth, unreadTower } from "./health";
 import { fetchDutyBoard } from "./duty";
 import type { CommissionRequest, LoreRerollRequest, PortraitItem } from "@/lib/gallery/types";
 import type { DraftSpec, TableResult } from "./types";
+import { boxToolsAvailable } from "./box-adapter";
+import { mcpHealth } from "./mcp";
+import { routingStatus } from "./router";
+import { executeProbe, listProbes } from "./probes";
 
 export const getKeepSnapshot = createServerFn({ method: "GET" }).handler(async () => {
   const pulse = await fetchKeepPulse();
@@ -227,11 +244,28 @@ export const talkInHall = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     if (!data.message) return { ok: false as const, error: "Say something." };
-    const allowed = new Set(["raziel", "oracle", "valerie", "corvid"]);
+    const allowed = new Set(["raziel", "oracle", "valerie", "corvid", "lyra"]);
     if (!allowed.has(data.agent)) return { ok: false as const, error: "Unknown seat." };
     const result = await talkHall(data.agent, data.message);
     if (!result.ok) return result;
-    return { ok: true as const, reply: result.text };
+    return { ok: true as const, reply: result.text, source: "source" in result ? result.source : undefined };
+  });
+
+/**
+ * Honest routing snapshot for Valerie's bench. Read-only, never returns a key.
+ * This is the screen to open first when "nothing works".
+ */
+export const getRoutingStatus = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async () => {
+    const [models, mcp] = await Promise.all([routingStatus(), mcpHealth()]);
+    const binds = mcp.reachable ? await boxToolsAvailable() : null;
+    return {
+      models,
+      mcp,
+      binds: binds?.ok ? { present: binds.present, missing: binds.missing } : null,
+      bindsError: binds && !binds.ok ? binds.error : null,
+    };
   });
 
 export type SavedDraft = {
@@ -280,50 +314,65 @@ export const getPendingGates = createServerFn({ method: "POST" }).handler(async 
     return noGates(res.error ?? "FastMCP bridge unreachable. No gates were retrieved.");
   }
   // The bridge returns MCP content envelopes; unwrap a JSON string payload.
+  // Accept every shape the bridge is known to send: structuredContent, a JSON
+  // string in `result`, JSON in ANY content[].text, or a bare object. If the
+  // bridge answered but nothing parses, say so (it is NOT unreachable) and
+  // show what came back, so nobody goes hunting a network fault.
   let payload: unknown = res.data;
-  const envelope = payload as { result?: unknown; content?: Array<{ text?: string }> };
-  if (typeof envelope?.result === "string") {
-    try {
-      payload = JSON.parse(envelope.result);
-    } catch {
-      return noGates("pending_gates returned a result this build could not parse.");
-    }
-  } else if (Array.isArray(envelope?.content) && typeof envelope.content[0]?.text === "string") {
-    try {
-      payload = JSON.parse(envelope.content[0].text as string);
-    } catch {
-      return noGates("pending_gates returned content this build could not parse.");
-    }
+  const envelope = payload as {
+    result?: unknown;
+    structuredContent?: unknown;
+    content?: Array<{ type?: string; text?: string }>;
+  };
+  const tryJson = (s: string): unknown => {
+    try { return JSON.parse(s); } catch { return undefined; }
+  };
+  const replied = (raw: string) =>
+    noGates(`Bridge replied, but this build couldn't read it: ${raw.slice(0, 200)}`);
+  if (envelope?.structuredContent && typeof envelope.structuredContent === "object") {
+    payload = (envelope.structuredContent as { result?: unknown }).result ?? envelope.structuredContent;
+  } else if (typeof envelope?.result === "string") {
+    const j = tryJson(envelope.result);
+    if (j === undefined) return replied(envelope.result);
+    payload = j;
+  } else if (Array.isArray(envelope?.content)) {
+    const texts = envelope.content.map((c) => c?.text).filter((t): t is string => typeof t === "string");
+    const parsed = texts.map(tryJson).find((j) => j !== undefined);
+    if (parsed === undefined) return replied(texts.join(" ") || JSON.stringify(envelope.content));
+    payload = parsed;
   }
   return parseGates(payload);
 });
 
 /**
- * Seal or refuse a gate. `confirm: true` is supplied by the caller and only
- * ever originates from a deliberate two-step action at the war table — never
- * from a render, an effect, or a retry.
+ * Seal or refuse a gate.
+ *
+ * The caller says only *that* a human pressed the second button (`confirmed`).
+ * The server composes `confirm: true` itself, and drops any `confirm` that
+ * arrived inside `args` — otherwise the flag is just a value a client can
+ * forge, and "requires confirm=true" stops being a guarantee. Every decision
+ * is attributed to a signed-in user, so the war table cannot be worked by an
+ * anonymous POST.
  */
 export const decideGate = createServerFn({ method: "POST" })
-  .validator((input: { tool: FastMCPToolCall["tool"]; args: Record<string, unknown> }) => input)
+  .middleware([authMiddleware])
+  .validator(
+    (input: { tool: FastMCPToolCall["tool"]; args?: Record<string, unknown>; confirmed?: boolean }) => ({
+      tool: input.tool,
+      args: input.args ?? {},
+      confirmed: input.confirmed === true,
+    }),
+  )
   .handler(async ({ data }) => {
-    const allowed: FastMCPToolCall["tool"][] = [
-      "county_queue_approve",
-      "county_queue_reject",
-      "session_approve_capability",
-    ];
-    if (!allowed.includes(data.tool)) {
-      return { ok: false as const, error: `${data.tool} is not a gate decision tool.` };
-    }
-    if (data.args?.confirm !== true) {
-      return { ok: false as const, error: "Refused: gate decisions require confirm: true." };
-    }
-    const res = await executeFastMCPTool(data.tool, data.args);
+    const call = buildGateCall(String(data.tool), data.args, data.confirmed);
+    if (!call.ok) return { ok: false as const, error: call.error };
+    const res = await executeFastMCPTool(data.tool, call.args);
     return res.ok
       ? { ok: true as const, source: res.source, latencyMs: res.latencyMs }
       : { ok: false as const, error: res.error ?? "Gate decision failed." };
   });
 
-/** The Quarantine Cell — claims a model asserted that its evidence did not support. */
+/** Fabrication records — claims a model asserted that its evidence did not support. */
 export const listQuarantine = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
@@ -428,8 +477,9 @@ export const getStackHealth = createServerFn({ method: "POST" }).handler(async (
 });
 
 export const commissionPortrait = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
   .validator((input: CommissionRequest) => input)
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     if (!data.subjectName?.trim() || !data.arcaneTitle?.trim()) {
       return { ok: false as const, error: "Subject Name and Arcane Title are required." };
     }
@@ -493,7 +543,7 @@ export const commissionPortrait = createServerFn({ method: "POST" })
       const sql = await getSql();
       await sql`
         insert into gallery_portraits (user_id, slot_number, subject_name, arcane_title, custom_modifier, trivia, image_url, lore)
-        values ('dev-user', ${item.slotNumber}, ${item.subjectName}, ${item.arcaneTitle}, ${item.customModifier ?? null}, ${item.trivia ?? null}, ${item.imageUrl || 'procedural'}, ${item.lore})
+        values (${context.userId}, ${item.slotNumber}, ${item.subjectName}, ${item.arcaneTitle}, ${item.customModifier ?? null}, ${item.trivia ?? null}, ${item.imageUrl || 'procedural'}, ${item.lore})
       `;
     } catch {
       // Non-fatal if offline/local
@@ -545,11 +595,32 @@ export const getHallState = createServerFn({ method: "POST" }).handler(async () 
   };
 });
 
+/**
+ * Read-only passthrough to the bridge. Signed-in only, and restricted to the
+ * allowlist in gate-policy.ts: a tool that writes is refused here regardless
+ * of what the caller asked for, so this can never become a second, unguarded
+ * way to approve a gate.
+ */
 export const callFastMCP = createServerFn({ method: "POST" })
-  .validator((input: { tool: FastMCPToolCall["tool"]; params?: Record<string, unknown> }) => input)
-  .handler(async ({ data }) => {
-    const result = await executeFastMCPTool(data.tool, data.params ?? {});
-    return result;
+  .middleware([authMiddleware])
+  .validator((input: { tool: FastMCPToolCall["tool"]; params?: Record<string, unknown> }) => ({
+    tool: input.tool,
+    params: input.params ?? {},
+  }))
+  .handler(async ({ data }): Promise<FastMCPToolResult> => {
+    const refusal = refuseNonReadOnly(String(data.tool));
+    if (refusal) {
+      return {
+        ok: false,
+        source: "unreachable",
+        endpoint: "",
+        data: null,
+        latencyMs: 0,
+        timestamp: new Date().toISOString(),
+        error: `Refused: ${refusal} No data was retrieved.`,
+      };
+    }
+    return executeFastMCPTool(data.tool, data.params);
   });
 
 /**
@@ -559,3 +630,34 @@ export const callFastMCP = createServerFn({ method: "POST" })
 export const getDutyBoard = createServerFn({ method: "GET" }).handler(
   async (): Promise<import("./duty").DutyBoardRead> => fetchDutyBoard(),
 );
+
+export const getLatestRavenDropInfo = createServerFn({ method: "GET" }).handler(async () => {
+  const drop = readLatestRavenDrop();
+  return {
+    exists: drop.exists,
+    filename: drop.filename,
+    mtime: drop.mtime,
+    header: drop.header,
+  };
+});
+
+/** Static, non-secret config the bench displays -- never a claim about live state. */
+export const getMechanicConfig = createServerFn({ method: "GET" }).handler(async () => {
+  return { mechanicModel: mechanicModelName(), talkModel: talkModelName() };
+});
+
+/** Which probes actually exist on the box right now -- the probe rack's own allowlist. */
+export const listProbeNames = createServerFn({ method: "GET" }).handler(async () => {
+  return { names: listProbes() };
+});
+
+/**
+ * Run one read-only probe. `name` is validated against the probes directory
+ * itself inside executeProbe -- this never forwards the raw request string
+ * past that check, and execFile (never a shell string) is the only way the
+ * probe binary is invoked.
+ */
+export const runProbe = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .validator((input: { name: string }) => ({ name: input.name.trim() }))
+  .handler(async ({ data }) => executeProbe(data.name));

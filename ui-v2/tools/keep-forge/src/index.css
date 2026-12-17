@@ -1,0 +1,62 @@
+@import "tailwindcss";
+@import "@fontsource/outfit/latin-400.css";
+@import "@fontsource/outfit/latin-500.css";
+@import "@fontsource/outfit/latin-600.css";
+@import "@fontsource/fraunces/latin-600.css";
+
+@theme {
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces", ui-serif, Georgia, serif;
+  --color-ink: #100e0c;
+  --color-char: #16130f;
+  --color-panel: #211c17;
+  --color-panel-2: #2a241e;
+  --color-line: #3d342c;
+  --color-line-strong: #6a5644;
+  --color-bone: #f3eee6;
+  --color-muted: #a89b8c;
+  --color-ember: #e37b3a;
+  --color-ember-2: #ffb07a;
+  --color-fire: #3ddc97;
+  --color-danger: #e25b4a;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ink);
+  color: var(--color-bone);
+  font-family: var(--font-sans);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+::selection {
+  background: #e37b3a55;
+}
+
+.forge-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #6a5644 transparent;
+}
+
+.checker {
+  background-color: #1a1612;
+  background-image:
+    linear-gradient(45deg, #2a241e 25%, transparent 25%),
+    linear-gradient(-45deg, #2a241e 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #2a241e 75%),
+    linear-gradient(-45deg, transparent 75%, #2a241e 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}

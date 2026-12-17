@@ -1,0 +1,963 @@
+{
+  "version": 1,
+  "sprites": [
+    {
+      "id": "ravenlord",
+      "type": "creature",
+      "src": "/hall/sprites/ravenlord.png",
+      "frameWidth": 32,
+      "frameHeight": 40,
+      "frameCount": 16,
+      "columns": 4,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": 1,
+      "tags": [
+        "legacy",
+        "player"
+      ],
+      "layout": "cardinal-4x4",
+      "cycles": [
+        {
+          "name": "walk-down",
+          "start": 0,
+          "end": 3,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "name": "idle-down",
+          "start": 0,
+          "end": 0,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            0
+          ]
+        },
+        {
+          "name": "walk-left",
+          "start": 4,
+          "end": 7,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "name": "idle-left",
+          "start": 4,
+          "end": 4,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            4
+          ]
+        },
+        {
+          "name": "walk-right",
+          "start": 8,
+          "end": 11,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "name": "idle-right",
+          "start": 8,
+          "end": 8,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            8
+          ]
+        },
+        {
+          "name": "walk-up",
+          "start": 12,
+          "end": 15,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ]
+        },
+        {
+          "name": "idle-up",
+          "start": 12,
+          "end": 12,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ravenlord-inquisitor",
+      "type": "creature",
+      "src": "/hall/sprites/ravenlord-inquisitor.png",
+      "frameWidth": 32,
+      "frameHeight": 40,
+      "frameCount": 16,
+      "columns": 4,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": 1,
+      "tags": [
+        "legacy",
+        "player"
+      ],
+      "layout": "cardinal-4x4",
+      "cycles": [
+        {
+          "name": "walk-down",
+          "start": 0,
+          "end": 3,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "name": "idle-down",
+          "start": 0,
+          "end": 0,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            0
+          ]
+        },
+        {
+          "name": "walk-left",
+          "start": 4,
+          "end": 7,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "name": "idle-left",
+          "start": 4,
+          "end": 4,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            4
+          ]
+        },
+        {
+          "name": "walk-right",
+          "start": 8,
+          "end": 11,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "name": "idle-right",
+          "start": 8,
+          "end": 8,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            8
+          ]
+        },
+        {
+          "name": "walk-up",
+          "start": 12,
+          "end": 15,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ]
+        },
+        {
+          "name": "idle-up",
+          "start": 12,
+          "end": 12,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ravenlord-warlord",
+      "type": "creature",
+      "src": "/hall/sprites/ravenlord-warlord.png",
+      "frameWidth": 32,
+      "frameHeight": 40,
+      "frameCount": 16,
+      "columns": 4,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": 1,
+      "tags": [
+        "legacy",
+        "player"
+      ],
+      "layout": "cardinal-4x4",
+      "cycles": [
+        {
+          "name": "walk-down",
+          "start": 0,
+          "end": 3,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "name": "idle-down",
+          "start": 0,
+          "end": 0,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            0
+          ]
+        },
+        {
+          "name": "walk-left",
+          "start": 4,
+          "end": 7,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "name": "idle-left",
+          "start": 4,
+          "end": 4,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            4
+          ]
+        },
+        {
+          "name": "walk-right",
+          "start": 8,
+          "end": 11,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "name": "idle-right",
+          "start": 8,
+          "end": 8,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            8
+          ]
+        },
+        {
+          "name": "walk-up",
+          "start": 12,
+          "end": 15,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ]
+        },
+        {
+          "name": "idle-up",
+          "start": 12,
+          "end": 12,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ravenlord-archon",
+      "type": "creature",
+      "src": "/hall/sprites/ravenlord-archon.png",
+      "frameWidth": 32,
+      "frameHeight": 40,
+      "frameCount": 16,
+      "columns": 4,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": 1,
+      "tags": [
+        "legacy",
+        "player"
+      ],
+      "layout": "cardinal-4x4",
+      "cycles": [
+        {
+          "name": "walk-down",
+          "start": 0,
+          "end": 3,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "name": "idle-down",
+          "start": 0,
+          "end": 0,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            0
+          ]
+        },
+        {
+          "name": "walk-left",
+          "start": 4,
+          "end": 7,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "name": "idle-left",
+          "start": 4,
+          "end": 4,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            4
+          ]
+        },
+        {
+          "name": "walk-right",
+          "start": 8,
+          "end": 11,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "name": "idle-right",
+          "start": 8,
+          "end": 8,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            8
+          ]
+        },
+        {
+          "name": "walk-up",
+          "start": 12,
+          "end": 15,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ]
+        },
+        {
+          "name": "idle-up",
+          "start": 12,
+          "end": 12,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "raziel",
+      "type": "creature",
+      "src": "/hall/sprites/raziel.png",
+      "frameWidth": 32,
+      "frameHeight": 40,
+      "frameCount": 16,
+      "columns": 4,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": 1,
+      "tags": [
+        "legacy",
+        "npc"
+      ],
+      "layout": "cardinal-4x4",
+      "cycles": [
+        {
+          "name": "idle",
+          "start": 0,
+          "end": 3,
+          "frameRate": 3,
+          "repeat": -1,
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "name": "walk-down",
+          "start": 0,
+          "end": 3,
+          "frameRate": 6,
+          "repeat": -1,
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "name": "idle-down",
+          "start": 0,
+          "end": 0,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            0
+          ]
+        },
+        {
+          "name": "walk-left",
+          "start": 4,
+          "end": 7,
+          "frameRate": 6,
+          "repeat": -1,
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "name": "idle-left",
+          "start": 4,
+          "end": 4,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            4
+          ]
+        },
+        {
+          "name": "walk-right",
+          "start": 8,
+          "end": 11,
+          "frameRate": 6,
+          "repeat": -1,
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "name": "idle-right",
+          "start": 8,
+          "end": 8,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            8
+          ]
+        },
+        {
+          "name": "walk-up",
+          "start": 12,
+          "end": 15,
+          "frameRate": 6,
+          "repeat": -1,
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ]
+        },
+        {
+          "name": "idle-up",
+          "start": 12,
+          "end": 12,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "valerie",
+      "type": "creature",
+      "src": "/hall/sprites/valerie-hd2d.png",
+      "frameWidth": 32,
+      "frameHeight": 40,
+      "frameCount": 16,
+      "columns": 4,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": 1,
+      "tags": [
+        "legacy",
+        "npc"
+      ],
+      "layout": "cardinal-4x4",
+      "cycles": [
+        {
+          "name": "idle",
+          "start": 0,
+          "end": 3,
+          "frameRate": 3,
+          "repeat": -1,
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "name": "walk-down",
+          "start": 0,
+          "end": 3,
+          "frameRate": 6,
+          "repeat": -1,
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "name": "idle-down",
+          "start": 0,
+          "end": 0,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            0
+          ]
+        },
+        {
+          "name": "walk-left",
+          "start": 4,
+          "end": 7,
+          "frameRate": 6,
+          "repeat": -1,
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "name": "idle-left",
+          "start": 4,
+          "end": 4,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            4
+          ]
+        },
+        {
+          "name": "walk-right",
+          "start": 8,
+          "end": 11,
+          "frameRate": 6,
+          "repeat": -1,
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "name": "idle-right",
+          "start": 8,
+          "end": 8,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            8
+          ]
+        },
+        {
+          "name": "walk-up",
+          "start": 12,
+          "end": 15,
+          "frameRate": 6,
+          "repeat": -1,
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ]
+        },
+        {
+          "name": "idle-up",
+          "start": 12,
+          "end": 12,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "corvid",
+      "type": "creature",
+      "src": "/hall/sprites/corvid.png",
+      "frameWidth": 32,
+      "frameHeight": 40,
+      "frameCount": 16,
+      "columns": 4,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": 1,
+      "tags": [
+        "legacy",
+        "npc"
+      ],
+      "layout": "cardinal-4x4",
+      "cycles": [
+        {
+          "name": "idle",
+          "start": 0,
+          "end": 3,
+          "frameRate": 3,
+          "repeat": -1,
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "name": "walk-down",
+          "start": 0,
+          "end": 3,
+          "frameRate": 6,
+          "repeat": -1,
+          "frames": [
+            0,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "name": "idle-down",
+          "start": 0,
+          "end": 0,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            0
+          ]
+        },
+        {
+          "name": "walk-left",
+          "start": 4,
+          "end": 7,
+          "frameRate": 6,
+          "repeat": -1,
+          "frames": [
+            4,
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "name": "idle-left",
+          "start": 4,
+          "end": 4,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            4
+          ]
+        },
+        {
+          "name": "walk-right",
+          "start": 8,
+          "end": 11,
+          "frameRate": 6,
+          "repeat": -1,
+          "frames": [
+            8,
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "name": "idle-right",
+          "start": 8,
+          "end": 8,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            8
+          ]
+        },
+        {
+          "name": "walk-up",
+          "start": 12,
+          "end": 15,
+          "frameRate": 6,
+          "repeat": -1,
+          "frames": [
+            12,
+            13,
+            14,
+            15
+          ]
+        },
+        {
+          "name": "idle-up",
+          "start": 12,
+          "end": 12,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "oracle",
+      "type": "prop",
+      "src": "/hall/sprites/oracle-eye.png",
+      "frameWidth": 96,
+      "frameHeight": 96,
+      "frameCount": 1,
+      "columns": 1,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "scale": 1,
+      "tags": [
+        "legacy",
+        "npc"
+      ],
+      "layout": "image",
+      "cycles": [
+        {
+          "name": "idle",
+          "start": 0,
+          "end": 0,
+          "frameRate": 1,
+          "repeat": 0,
+          "frames": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ember-wisp",
+      "type": "creature",
+      "src": "/hall/sprites/ember-wisp.png",
+      "meta": "/hall/sprites/ember-wisp.json",
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "frameCount": 29,
+      "columns": 29,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.875
+      },
+      "scale": 1,
+      "tags": [
+        "demo"
+      ],
+      "cycles": [
+        {
+          "name": "Idle",
+          "start": 0,
+          "end": 5,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "name": "Walk",
+          "start": 6,
+          "end": 13,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13
+          ]
+        },
+        {
+          "name": "Attack",
+          "start": 14,
+          "end": 18,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            14,
+            15,
+            16,
+            17,
+            18
+          ]
+        },
+        {
+          "name": "Cast",
+          "start": 19,
+          "end": 25,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25
+          ]
+        },
+        {
+          "name": "Hit",
+          "start": 26,
+          "end": 28,
+          "frameRate": 8,
+          "repeat": -1,
+          "frames": [
+            26,
+            27,
+            28
+          ]
+        }
+      ],
+      "layout": "strip",
+      "lore": ""
+    }
+  ],
+  "placements": []
+}

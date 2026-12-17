@@ -7,15 +7,9 @@ import { cn } from "@/lib/cn";
 
 const NAV = [
   { to: "/", label: "Keep" },
-  { to: "/forge", label: "Forge" },
-  { to: "/duty", label: "Board" },
   { to: "/table", label: "Table" },
   { to: "/oracle", label: "Oracle" },
-  { to: "/drive", label: "Drive" },
-  { to: "/sentinel", label: "Sentinel" },
   { to: "/mechanic", label: "Mechanic" },
-  { to: "/stack", label: "Stack" },
-  { to: "/quarantine", label: "Cell" },
 ];
 
 function AuthSlot() {
@@ -61,7 +55,7 @@ export function KeepShell({ children, bleed = false }: { children: React.ReactNo
               );
             })}
           </nav>
-          <div className="ml-auto flex items-center gap-3 text-sm">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2 text-sm sm:gap-3">
             <FastMCPStatusBadge />
             <PulseBadge />
             <AuthSlot />

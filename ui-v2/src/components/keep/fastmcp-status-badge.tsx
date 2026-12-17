@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { callFastMCP } from "@/lib/keep/server";
 import type { FastMCPToolResult } from "@/lib/keep/fastmcp";
 
@@ -6,8 +6,16 @@ export function FastMCPStatusBadge() {
   const [status, setStatus] = useState<FastMCPToolResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [probing, setProbing] = useState(false);
+  const [signedOut, setSignedOut] = useState(false);
+
+  const inFlight = useRef(false);
 
   async function checkBridge() {
+    // The poll interval and the bridge timeout are both 20s, and this badge
+    // mounts more than once, so without a guard a slow bridge stacks probes
+    // until the 401/timeout queue itself is the outage.
+    if (inFlight.current) return;
+    inFlight.current = true;
     setProbing(true);
     try {
       const res = await callFastMCP({
@@ -16,9 +24,14 @@ export function FastMCPStatusBadge() {
         },
       });
       setStatus(res);
-    } catch {
+      setSignedOut(false);
+    } catch (err) {
       setStatus(null);
+      // A 401 is not an unreachable bridge. The badge must not report the
+      // bridge down when the caller simply has no session.
+      setSignedOut(err instanceof Error && err.message === "Unauthorized");
     } finally {
+      inFlight.current = false;
       setLoading(false);
       setProbing(false);
     }
@@ -32,6 +45,18 @@ export function FastMCPStatusBadge() {
     }, 20000);
     return () => clearInterval(interval);
   }, []);
+
+  if (signedOut) {
+    return (
+      <div
+        role="status"
+        className="flex items-center gap-1.5 rounded-sm border border-[#3a3f4b] bg-[#0b0e14]/80 px-2.5 py-1 font-mono text-[10px] text-[#9aa3b2]"
+      >
+        <span className="h-2 w-2 rounded-full bg-[#3a3f4b]" />
+        <span>FASTMCP: SIGN IN TO PROBE</span>
+      </div>
+    );
+  }
 
   if (loading && !status) {
     return (
